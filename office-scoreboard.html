@@ -1,0 +1,1201 @@
+<!-- Office Sports Meet — live scoreboard. Admin edits, everyone else views. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --ink:#0B1020;        /* night pitch */
+    --surface:#141B30;    /* card */
+    --surface-2:#1D2742;  /* elevated */
+    --line:#2A3556;       /* hairline */
+    --text:#F2F5FF;
+    --muted:#8B96B5;
+    --muted-2:#5E688A;
+    --gold:#FFC93C;       /* floodlight / trophy */
+    --gold-dim:#9A7C2A;
+    --turf:#34D399;       /* win / positive */
+    --live:#FF4D6D;       /* live / loss */
+    --silver:#C9D3E8;
+    --bronze:#D98C4A;
+    --radius:14px;
+    --radius-sm:10px;
+    --shadow:0 18px 40px -20px rgba(0,0,0,.7);
+    --t1:#FF4D5E; --t2:#3B9DFF; --t3:#2FD27A; --t4:#A66BFF;
+  }
+
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 480px at 50% -180px, rgba(255,201,60,.16), transparent 60%),
+      radial-gradient(700px 420px at 10% -120px, rgba(59,157,255,.10), transparent 55%),
+      var(--ink);
+    color:var(--text);
+    font-family:'Archivo', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+    line-height:1.45;
+  }
+  .tabnum{font-variant-numeric:tabular-nums}
+  button{font-family:inherit;cursor:pointer}
+  h1,h2,h3{margin:0}
+
+  /* ---------- shell ---------- */
+  .wrap{max-width:1040px;margin:0 auto;padding:0 16px 80px}
+
+  .topbar{
+    position:sticky;top:0;z-index:30;
+    backdrop-filter:blur(10px);
+    background:linear-gradient(180deg, rgba(11,16,32,.92), rgba(11,16,32,.72));
+    border-bottom:1px solid var(--line);
+  }
+  .topbar-in{
+    max-width:1040px;margin:0 auto;padding:14px 16px;
+    display:flex;align-items:center;gap:14px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0;flex:1}
+  .crest{
+    width:40px;height:40px;border-radius:11px;flex:none;
+    background:linear-gradient(145deg,var(--gold),#E0A21F);
+    display:grid;place-items:center;color:#241a00;
+    font-family:'Anton';font-size:22px;line-height:1;
+    box-shadow:0 6px 18px -6px rgba(255,201,60,.6);
+  }
+  .brand-txt{min-width:0}
+  .brand-txt .ttl{
+    font-family:'Anton';letter-spacing:.5px;font-size:19px;line-height:1.05;
+    text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  .brand-txt .sub{color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .topbtns{display:flex;align-items:center;gap:8px;flex:none}
+  .iconbtn{
+    height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);
+    background:var(--surface);color:var(--text);font-weight:700;font-size:13px;
+    display:inline-flex;align-items:center;gap:7px;transition:.15s;
+  }
+  .iconbtn:hover{border-color:var(--muted-2);background:var(--surface-2)}
+  .iconbtn.gold{background:linear-gradient(145deg,var(--gold),#E0A21F);color:#241a00;border:none}
+  .iconbtn.gold:hover{filter:brightness(1.05)}
+  .iconbtn.danger{color:var(--live)}
+  .savechip{font-size:11px;font-weight:700;color:var(--muted-2);min-width:54px;text-align:right}
+  .savechip.saving{color:var(--gold)}
+  .savechip.saved{color:var(--turf)}
+  .savechip.error{color:var(--live)}
+
+  /* ---------- tabs ---------- */
+  .tabs{display:flex;gap:6px;margin:22px 0 6px;border-bottom:1px solid var(--line)}
+  .tab{
+    appearance:none;border:none;background:none;color:var(--muted);
+    font-weight:800;font-size:14px;letter-spacing:.3px;padding:12px 14px;
+    border-bottom:2px solid transparent;text-transform:uppercase;
+  }
+  .tab.active{color:var(--text);border-bottom-color:var(--gold)}
+
+  /* ---------- banner ---------- */
+  .banner{
+    margin:14px 0;padding:11px 14px;border-radius:10px;font-size:13px;font-weight:600;
+    border:1px solid var(--gold-dim);background:rgba(255,201,60,.08);color:var(--gold);
+  }
+  .banner.warn{border-color:#7a4a2a;background:rgba(217,140,74,.10);color:var(--bronze)}
+
+  /* ---------- section heads ---------- */
+  .sec-head{display:flex;align-items:baseline;gap:10px;margin:26px 0 14px}
+  .sec-head h2{font-family:'Anton';text-transform:uppercase;letter-spacing:.6px;font-size:22px}
+  .sec-head .hint{color:var(--muted);font-size:12px;font-weight:600;margin-left:auto}
+
+  /* ---------- podium ---------- */
+  .podium{display:flex;align-items:flex-end;justify-content:center;gap:10px;margin:6px 0 22px;min-height:150px}
+  .pod{flex:1;max-width:170px;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .pod-av{
+    width:48px;height:48px;border-radius:14px;display:grid;place-items:center;
+    font-family:'Anton';font-size:22px;color:#0b1020;
+  }
+  .pod-name{font-weight:800;font-size:13px;text-align:center;line-height:1.15;max-width:100%;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:100%}
+  .pod-pts{font-family:'Anton';font-size:18px}
+  .pod-pts small{font-family:'Archivo';font-weight:700;font-size:11px;color:var(--muted)}
+  .pod-bar{
+    width:100%;border-radius:10px 10px 0 0;display:flex;align-items:flex-start;justify-content:center;
+    padding-top:8px;font-family:'Anton';color:rgba(255,255,255,.85);font-size:24px;
+    border:1px solid var(--line);border-bottom:none;
+  }
+  .pod-1 .pod-bar{height:96px;background:linear-gradient(180deg,rgba(255,201,60,.30),rgba(255,201,60,.05))}
+  .pod-2 .pod-bar{height:70px;background:linear-gradient(180deg,rgba(201,211,232,.22),rgba(201,211,232,.04))}
+  .pod-3 .pod-bar{height:52px;background:linear-gradient(180deg,rgba(217,140,74,.22),rgba(217,140,74,.04))}
+
+  /* ---------- standings table ---------- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+  .table{width:100%;border-collapse:collapse}
+  .table th,.table td{text-align:center;padding:12px 8px;font-size:13px;border-bottom:1px solid var(--line)}
+  .table th{color:var(--muted);font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  .table tr:last-child td{border-bottom:none}
+  .table .t-team{text-align:left;font-weight:800;white-space:nowrap}
+  .table .t-rank{font-family:'Anton';color:var(--muted);width:34px}
+  .table tr.leader td{background:rgba(255,201,60,.06)}
+  .table tr.leader .t-rank{color:var(--gold)}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:9px;vertical-align:-1px}
+  .pts{font-family:'Anton';font-size:16px}
+  .medal{display:inline-flex;align-items:center;gap:3px;font-weight:800;font-size:13px;margin:0 4px}
+  .medal .pip{width:9px;height:9px;border-radius:50%}
+  .pip.g{background:var(--gold)} .pip.s{background:var(--silver)} .pip.b{background:var(--bronze)}
+
+  /* ---------- event cards ---------- */
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+  .chip{
+    border:1px solid var(--line);background:var(--surface);color:var(--muted);
+    font-weight:700;font-size:12px;padding:7px 13px;border-radius:999px;
+  }
+  .chip.active{background:var(--surface-2);color:var(--text);border-color:var(--muted-2)}
+
+  .ev{margin-bottom:14px;overflow:hidden}
+  .ev-head{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer}
+  .ev-head:hover{background:var(--surface-2)}
+  .ev-meta{flex:1;min-width:0}
+  .ev-name{font-weight:800;font-size:15px;display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .ev-tags{display:flex;gap:7px;margin-top:5px;flex-wrap:wrap}
+  .tag{font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;padding:3px 8px;border-radius:6px}
+  .tag.fmt{background:rgba(59,157,255,.14);color:#8cc4ff}
+  .tag.cat{background:var(--surface-2);color:var(--muted)}
+  .tag.live{background:rgba(255,77,109,.16);color:#ff8095}
+  .tag.final{background:rgba(52,211,153,.14);color:#6ee7b7}
+  .tag.upcoming{background:rgba(255,201,60,.12);color:var(--gold)}
+  .pulse{width:7px;height:7px;border-radius:50%;background:var(--live);box-shadow:0 0 0 0 rgba(255,77,109,.6);animation:pulse 1.6s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,77,109,.55)}70%{box-shadow:0 0 0 7px rgba(255,77,109,0)}100%{box-shadow:0 0 0 0 rgba(255,77,109,0)}}
+  .ev-winner{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap}
+  .ev-winner b{color:var(--gold)}
+  .chev{color:var(--muted-2);transition:.2s;flex:none}
+  .ev.open .chev{transform:rotate(90deg)}
+  .ev-body{display:none;padding:4px 16px 18px;border-top:1px solid var(--line)}
+  .ev.open .ev-body{display:block}
+  .ev-actions{display:flex;gap:8px;padding:0 16px 14px;flex-wrap:wrap}
+
+  /* matches / bracket / results */
+  .mrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .mrow:last-child{border-bottom:none}
+  .mteam{flex:1;display:flex;align-items:center;gap:9px;font-weight:700;font-size:14px;min-width:0}
+  .mteam.r{justify-content:flex-end;text-align:right}
+  .mteam .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mscore{font-family:'Anton';font-size:22px;min-width:30px;text-align:center}
+  .mvs{color:var(--muted-2);font-weight:800;font-size:12px;min-width:30px;text-align:center}
+  .mwin{color:var(--turf)}
+  .mnote{font-size:11px;color:var(--muted);text-align:center;padding-top:2px}
+
+  .bracket{display:flex;gap:22px;flex-wrap:wrap;padding-top:6px}
+  .bcol{flex:1;min-width:220px}
+  .bcol h4{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.6px;margin:0 0 10px}
+  .bmatch{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin-bottom:12px}
+
+  .rlist .rrow{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .rlist .rrow:last-child{border-bottom:none}
+  .rpos{font-family:'Anton';font-size:20px;width:30px;color:var(--muted)}
+  .rpos.p1{color:var(--gold)} .rpos.p2{color:var(--silver)} .rpos.p3{color:var(--bronze)}
+  .rval{margin-left:auto;font-family:'Anton';font-size:16px}
+  .rdetail{font-size:11px;color:var(--muted);font-weight:600}
+
+  .empty{text-align:center;color:var(--muted);padding:46px 20px}
+  .empty .big{font-family:'Anton';font-size:18px;color:var(--text);margin-bottom:8px;text-transform:uppercase}
+
+  /* ---------- modal / drawer ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(4,7,16,.6);backdrop-filter:blur(2px);z-index:50;display:none}
+  .scrim.show{display:block}
+  .modal{
+    position:fixed;z-index:60;background:var(--surface);border:1px solid var(--line);
+    border-radius:16px;box-shadow:var(--shadow);
+    left:50%;top:50%;transform:translate(-50%,-50%);
+    width:min(560px,calc(100vw - 28px));max-height:88vh;overflow:auto;display:none;
+  }
+  .modal.show{display:block}
+  .modal-head{position:sticky;top:0;background:var(--surface);display:flex;align-items:center;gap:10px;
+    padding:16px 18px;border-bottom:1px solid var(--line);z-index:2}
+  .modal-head h3{font-family:'Anton';text-transform:uppercase;letter-spacing:.5px;font-size:18px;flex:1}
+  .x{appearance:none;border:1px solid var(--line);background:var(--surface-2);color:var(--text);
+    width:32px;height:32px;border-radius:8px;font-size:16px;line-height:1}
+  .modal-body{padding:18px}
+  .modal-foot{position:sticky;bottom:0;background:var(--surface);padding:14px 18px;border-top:1px solid var(--line);
+    display:flex;gap:10px;justify-content:flex-end}
+
+  label.fld{display:block;margin-bottom:14px}
+  label.fld .lab{display:block;font-size:12px;font-weight:800;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.4px}
+  input,select,textarea{
+    width:100%;background:var(--ink);border:1px solid var(--line);color:var(--text);
+    border-radius:9px;padding:10px 12px;font-size:14px;font-family:inherit;
+  }
+  input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold)}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .btn{height:40px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);
+    color:var(--text);font-weight:800;font-size:13px}
+  .btn.gold{background:linear-gradient(145deg,var(--gold),#E0A21F);color:#241a00;border:none}
+  .btn.ghost{background:none}
+  .btn.danger{color:var(--live);border-color:#5a2330}
+  .btn.sm{height:32px;padding:0 11px;font-size:12px}
+
+  .seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+  .seg button{flex:1;min-width:90px;height:42px;border-radius:10px;border:1px solid var(--line);
+    background:var(--ink);color:var(--muted);font-weight:800;font-size:12.5px;text-transform:uppercase;letter-spacing:.3px}
+  .seg button.on{border-color:var(--gold);color:var(--text);background:rgba(255,201,60,.08)}
+
+  .teamedit{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+  .teamedit:last-child{border-bottom:none}
+  .teamedit input[type=color]{width:42px;height:38px;padding:3px;flex:none}
+  .teamedit .nmf{flex:1}
+  .teamedit .shf{width:74px;flex:none}
+
+  .mini{font-size:12px;color:var(--muted);margin:-6px 0 14px}
+  .divider{height:1px;background:var(--line);margin:18px 0}
+
+  .editmatch{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+  .editmatch .nm{flex:1;font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .editmatch input{width:54px;text-align:center}
+  .editmatch .vs{color:var(--muted-2);font-weight:800}
+
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);z-index:80;
+    background:var(--surface-2);border:1px solid var(--line);color:var(--text);font-weight:700;font-size:13px;
+    padding:11px 18px;border-radius:10px;box-shadow:var(--shadow);opacity:0;transition:.22s;pointer-events:none}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  .footnote{text-align:center;color:var(--muted-2);font-size:11px;margin-top:34px;line-height:1.6}
+
+  @media (max-width:560px){
+    .brand-txt .ttl{font-size:16px}
+    .sec-head h2{font-size:18px}
+    .iconbtn{padding:0 10px}
+    .iconbtn .lbl{display:none}
+    .pod-av{width:40px;height:40px;font-size:18px}
+    .table th,.table td{padding:10px 5px;font-size:12px}
+    .hide-sm{display:none}
+  }
+</style>
+
+<div class="topbar">
+  <div class="topbar-in">
+    <div class="brand">
+      <div class="crest">🏆</div>
+      <div class="brand-txt">
+        <div class="ttl" id="evName">Office Sports Meet</div>
+        <div class="sub" id="evSub">Live scoreboard</div>
+      </div>
+    </div>
+    <div class="topbtns">
+      <span class="savechip" id="saveChip"></span>
+      <button class="iconbtn" id="refreshBtn" title="Refresh scores">↻ <span class="lbl">Refresh</span></button>
+      <button class="iconbtn" id="exitBtn" style="display:none">Exit</button>
+      <button class="iconbtn gold" id="adminBtn">🔒 <span class="lbl">Admin</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <div id="banner"></div>
+
+  <div class="tabs">
+    <button class="tab active" data-tab="overall">Standings</button>
+    <button class="tab" data-tab="events">Events</button>
+  </div>
+
+  <div id="view"></div>
+
+  <div class="footnote" id="foot"></div>
+</div>
+
+<!-- modal scaffold -->
+<div class="scrim" id="scrim"></div>
+<div class="modal" id="modal">
+  <div class="modal-head">
+    <h3 id="modalTitle">Title</h3>
+    <button class="x" id="modalClose">✕</button>
+  </div>
+  <div class="modal-body" id="modalBody"></div>
+  <div class="modal-foot" id="modalFoot"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   STORAGE  (shared persistent store; falls back to memory)
+   ============================================================ */
+const STORE_KEY = 'accl_scoreboard_v1';
+const SHARED = true;
+
+const Store = (window.storage && typeof window.storage.get === 'function')
+  ? window.storage
+  : (function(){
+      const mem = {};
+      return {
+        __fallback:true,
+        async get(k){ if(!(k in mem)) throw new Error('nf'); return {key:k,value:mem[k],shared:true}; },
+        async set(k,v){ mem[k]=v; return {key:k,value:v,shared:true}; },
+        async delete(k){ delete mem[k]; return {key:k,deleted:true}; },
+        async list(){ return {keys:Object.keys(mem)}; }
+      };
+    })();
+const STORAGE_OK = !Store.__fallback;
+
+/* ============================================================
+   STATE
+   ============================================================ */
+let state = null;
+let isAdmin = false;       // session-only -> non-admins are view-only
+let activeTab = 'overall';
+let openEventId = null;
+let evFilter = 'all';
+let modalOpen = false;     // pauses background polling while editing
+
+const uid = () => Math.random().toString(36).slice(2,9);
+
+function defaultState(){
+  const teams = [
+    {id:'tm1', name:'Team A', short:'A', color:'#FF4D5E'},
+    {id:'tm2', name:'Team B', short:'B', color:'#3B9DFF'},
+    {id:'tm3', name:'Team C', short:'C', color:'#2FD27A'},
+    {id:'tm4', name:'Team D', short:'D', color:'#A66BFF'}
+  ];
+  return {
+    updatedAt: Date.now(),
+    config:{
+      eventName:'ACCL 2026',
+      subtitle:'Annual sports championship',
+      adminPin:null,
+      win:3, draw:1, loss:0,           // league match points
+      rankPoints:[5,3,2,1]             // fallback only
+    },
+    teams,
+    events: seedEvents()
+  };
+}
+
+/* ---- full ACCL 2026 event list: [name, category, 1st, 2nd, 3rd] ---- */
+const ACCL_EVENTS = [
+  ['Cricket Men','Major',25,15,0],
+  ['Cricket Women','Major',25,15,0],
+  ['Football','Major',25,15,0],
+  ['KhoKho Men','Team Games',20,12,0],
+  ['KhoKho Women','Team Games',20,12,0],
+  ['Dodgeball Men','Team Games',20,12,0],
+  ['Dodgeball Women','Team Games',20,12,0],
+  ['Volleyball','Team Games',20,12,0],
+  ['Throwball','Team Games',20,12,0],
+  ['Lagori','Team Games',20,12,0],
+  ['Surprise Game','Team Games',20,12,0],
+  ['4X100 Relay Men','Team Games',20,12,0],
+  ['4X100 Relay Women','Team Games',20,12,0],
+  ['100m Sprint Men','Athletics',10,6,4],
+  ['100m Sprint Women','Athletics',10,6,4],
+  ['Sack Race Men','Athletics',10,6,4],
+  ['Sack Race Women','Athletics',10,6,4],
+  ['Three Legged Race Men','Athletics',10,6,4],
+  ['Three Legged Race Women','Athletics',10,6,4],
+  ['Lemon Spoon Men','Athletics',10,6,4],
+  ['Lemon Spoon Women','Athletics',10,6,4],
+  ['Pickleball Men','Indoor',10,6,0],
+  ['Pickleball Women','Indoor',10,6,0],
+  ['Pickleball Mixed','Indoor',10,6,0],
+  ['Badminton Men','Indoor',10,6,0],
+  ['Badminton Women','Indoor',10,6,0],
+  ['Badminton Mixed','Indoor',10,6,0],
+  ['Foosball Single','Indoor',10,6,0],
+  ['Foosball Men','Indoor',10,6,0],
+  ['Foosball Women','Indoor',10,6,0],
+  ['Foosball Mixed','Indoor',10,6,0],
+  ['Carrom Men','Indoor',10,6,0],
+  ['Carrom Women','Indoor',10,6,0],
+  ['Carrom Mixed','Indoor',10,6,0],
+  ['Chess Men','Indoor',10,6,0],
+  ['Chess Women','Indoor',10,6,0]
+];
+function seedEvents(){
+  return ACCL_EVENTS.map(([name,category,p1,p2,p3])=>({
+    id:uid(), name, category, format:'place', status:'upcoming', counts:true,
+    points:{p1,p2,p3},
+    place:{first:null,second:null,third:null},
+    detail:{first:'',second:'',third:''}
+  }));
+}
+
+/* round-robin generator kept for League-format events */
+function roundRobin(teamIds){
+  const m=[];
+  for(let i=0;i<teamIds.length;i++)
+    for(let j=i+1;j<teamIds.length;j++)
+      m.push({id:uid(), a:teamIds[i], b:teamIds[j], as:null, bs:null, played:false, note:''});
+  return m;
+}
+
+/* ============================================================
+   PERSISTENCE
+   ============================================================ */
+async function loadState(){
+  try{
+    const res = await Store.get(STORE_KEY, SHARED);
+    if(res && res.value) return JSON.parse(res.value);
+  }catch(e){ /* key not set yet */ }
+  return null;
+}
+let saveSeq = 0;
+async function saveState(){
+  state.updatedAt = Date.now();
+  const chip = document.getElementById('saveChip');
+  chip.className='savechip saving'; chip.textContent='Saving…';
+  const mySeq = ++saveSeq;
+  try{
+    await Store.set(STORE_KEY, JSON.stringify(state), SHARED);
+    if(mySeq===saveSeq){ chip.className='savechip saved'; chip.textContent='Saved'; 
+      setTimeout(()=>{ if(mySeq===saveSeq) chip.textContent=''; },1800); }
+  }catch(e){
+    chip.className='savechip error'; chip.textContent='Save failed';
+  }
+}
+
+/* background sync so viewers see admin's changes without reloading */
+async function poll(){
+  if(modalOpen) return;
+  const remote = await loadState();
+  if(remote && remote.updatedAt && remote.updatedAt !== state.updatedAt){
+    state = remote; render();
+  }
+}
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const team = id => state.teams.find(t=>t.id===id);
+const tName = id => (team(id)||{}).name || '—';
+const tColor = id => (team(id)||{}).color || '#666';
+const tShort = id => (team(id)||{}).short || '';
+const esc = s => (s==null?'':String(s)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function statusTag(st){
+  if(st==='live') return '<span class="tag live"><span class="pulse"></span>Live</span>';
+  if(st==='final') return '<span class="tag final">Final</span>';
+  return '<span class="tag upcoming">Upcoming</span>';
+}
+
+/* ----- compute league standings ----- */
+function leagueStandings(ev){
+  const cfg=state.config;
+  const rows={};
+  (ev.teamIds||[]).forEach(id=>rows[id]={id,P:0,W:0,D:0,L:0,GF:0,GA:0,Pts:0});
+  (ev.matches||[]).forEach(m=>{
+    if(!m.played || m.as==null || m.bs==null) return;
+    if(!rows[m.a]||!rows[m.b]) return;
+    const A=rows[m.a], B=rows[m.b];
+    A.P++; B.P++; A.GF+=+m.as; A.GA+=+m.bs; B.GF+=+m.bs; B.GA+=+m.as;
+    if(+m.as>+m.bs){A.W++;B.L++;A.Pts+=cfg.win;B.Pts+=cfg.loss;}
+    else if(+m.as<+m.bs){B.W++;A.L++;B.Pts+=cfg.win;A.Pts+=cfg.loss;}
+    else {A.D++;B.D++;A.Pts+=cfg.draw;B.Pts+=cfg.draw;}
+  });
+  return Object.values(rows).map(r=>({...r,GD:r.GF-r.GA}))
+    .sort((a,b)=> b.Pts-a.Pts || b.GD-a.GD || b.GF-a.GF || tName(a.id).localeCompare(tName(b.id)));
+}
+
+/* ----- final ranking [{teamId,pos}] for any event, or null if not decided ----- */
+function eventRanking(ev){
+  if(ev.format==='league'){
+    const st=leagueStandings(ev);
+    if(!st.length) return null;
+    return st.map((r,i)=>({teamId:r.id,pos:i+1}));
+  }
+  if(ev.format==='knockout'){
+    const f=ev.final;
+    if(!f||!f.played||f.as==null||f.bs==null||f.a==null) return null;
+    const champ = +f.as>=+f.bs ? f.a : f.b;
+    const runner = champ===f.a ? f.b : f.a;
+    const semiLosers = (ev.semi||[]).map(s=>{
+      if(!s.played||s.as==null) return null;
+      return +s.as>=+s.bs ? s.b : s.a;
+    }).filter(Boolean);
+    const out=[{teamId:champ,pos:1},{teamId:runner,pos:2}];
+    if(ev.thirdPlace && ev.third && ev.third.played && ev.third.as!=null && ev.third.a!=null){
+      const t=ev.third, third= +t.as>=+t.bs?t.a:t.b, fourth= third===t.a?t.b:t.a;
+      out.push({teamId:third,pos:3},{teamId:fourth,pos:4});
+    } else {
+      semiLosers.forEach(id=>out.push({teamId:id,pos:3}));
+    }
+    return out;
+  }
+  if(ev.format==='place'){
+    const out=[];
+    if(ev.place && ev.place.first)  out.push({teamId:ev.place.first, pos:1});
+    if(ev.place && ev.place.second) out.push({teamId:ev.place.second, pos:2});
+    if(ev.place && ev.place.third)  out.push({teamId:ev.place.third, pos:3});
+    return out.length?out:null;
+  }
+  if(ev.format==='track'){
+    const rs=(ev.results||[]).filter(r=>r.teamId && r.pos);
+    if(!rs.length) return null;
+    return rs.map(r=>({teamId:r.teamId,pos:+r.pos}));
+  }
+  return null;
+}
+
+/* ----- overall standings across all FINAL counting events ----- */
+function overall(){
+  const rows={};
+  state.teams.forEach(t=>rows[t.id]={id:t.id,pts:0,g:0,s:0,b:0,ev:0});
+  let counted=0;
+  state.events.forEach(ev=>{
+    if(ev.status!=='final' || ev.counts===false) return;
+    const rank=eventRanking(ev);
+    if(!rank) return;
+    counted++;
+    const p=ev.points||{};
+    const byPos={1:+p.p1||0, 2:+p.p2||0, 3:+p.p3||0};
+    rank.forEach(r=>{
+      const row=rows[r.teamId]; if(!row) return;
+      row.ev++;
+      row.pts += byPos[r.pos] || 0;
+      if(r.pos===1) row.g++; else if(r.pos===2) row.s++; else if(r.pos===3) row.b++;
+    });
+  });
+  const list=Object.values(rows).sort((a,b)=>
+    b.pts-a.pts || b.g-a.g || b.s-a.s || b.b-a.b || tName(a.id).localeCompare(tName(b.id)));
+  return {list, counted};
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function render(){
+  document.getElementById('evName').textContent = state.config.eventName || 'Office Sports Meet';
+  document.getElementById('evSub').textContent = state.config.subtitle || 'Live scoreboard';
+  document.getElementById('adminBtn').innerHTML = isAdmin
+    ? '⚙ <span class="lbl">Manage</span>' : '🔒 <span class="lbl">Admin</span>';
+  document.getElementById('exitBtn').style.display = isAdmin ? '' : 'none';
+
+  // banners
+  const b=document.getElementById('banner'); b.innerHTML='';
+  if(!STORAGE_OK){
+    b.innerHTML='<div class="banner warn">Heads up: shared saving isn’t available in this view, so changes won’t persist for others. Open this as a published artifact in Claude for the live shared scoreboard.</div>';
+  } else if(isAdmin){
+    b.innerHTML='<div class="banner">Admin mode on — edits save automatically and update everyone’s view. “Manage” opens team & scoring settings; “Exit” returns to view mode.</div>';
+  }
+
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active', t.dataset.tab===activeTab));
+  document.getElementById('view').innerHTML = activeTab==='overall' ? viewOverall() : viewEvents();
+
+  const counted = overall().counted, total = state.events.length;
+  document.getElementById('foot').innerHTML =
+    `${total} event${total!==1?'s':''} • ${counted} counted toward standings • ` +
+    (STORAGE_OK ? 'one shared link — admins edit, everyone else views' : 'preview mode');
+}
+
+function viewOverall(){
+  const {list, counted}=overall();
+  const top3 = list.slice(0,3);
+  // podium order: 2nd, 1st, 3rd
+  const podOrder = [top3[1], top3[0], top3[2]].filter(Boolean);
+  const podClass = r => r===top3[0]?'pod-1':(r===top3[1]?'pod-2':'pod-3');
+  const podRank = r => r===top3[0]?'1':(r===top3[1]?'2':'3');
+
+  const anyPts = list.some(r=>r.ev>0);
+
+  const podium = anyPts ? `
+    <div class="podium">
+      ${podOrder.map(r=>`
+        <div class="pod ${podClass(r)}">
+          <div class="pod-av" style="background:${tColor(r.id)}">${esc(tShort(r.id)||tName(r.id)[0])}</div>
+          <div class="pod-name">${esc(tName(r.id))}</div>
+          <div class="pod-pts">${r.pts}<small> pts</small></div>
+          <div class="pod-bar">${podRank(r)}</div>
+        </div>`).join('')}
+    </div>` : '';
+
+  const tbody = list.map((r,i)=>`
+    <tr class="${i===0&&anyPts?'leader':''}">
+      <td class="t-rank">${i+1}</td>
+      <td class="t-team"><span class="dot" style="background:${tColor(r.id)}"></span>${esc(tName(r.id))}</td>
+      <td class="hide-sm tabnum">${r.ev}</td>
+      <td class="tabnum"><span class="medal"><span class="pip g"></span>${r.g}</span></td>
+      <td class="tabnum hide-sm"><span class="medal"><span class="pip s"></span>${r.s}</span></td>
+      <td class="tabnum hide-sm"><span class="medal"><span class="pip b"></span>${r.b}</span></td>
+      <td><span class="pts">${r.pts}</span></td>
+    </tr>`).join('');
+
+  return `
+    <div class="sec-head"><h2>Championship Standings</h2>
+      <span class="hint">${counted} of ${state.events.length} events final</span></div>
+    ${podium}
+    <div class="card">
+      <table class="table">
+        <thead><tr>
+          <th></th><th style="text-align:left">Team</th>
+          <th class="hide-sm">Played</th>
+          <th>🥇</th><th class="hide-sm">🥈</th><th class="hide-sm">🥉</th><th>Points</th>
+        </tr></thead>
+        <tbody>${tbody}</tbody>
+      </table>
+    </div>
+    ${!anyPts?`<div class="empty"><div class="big">No results counted yet</div>
+      Standings fill in automatically as events are marked <b>Final</b>.</div>`:''}`;
+}
+
+function viewEvents(){
+  const cats = ['all', ...Array.from(new Set(state.events.map(e=>e.category).filter(Boolean)))];
+  const filters = `<div class="filters">${cats.map(c=>
+    `<button class="chip ${evFilter===c?'active':''}" data-filter="${esc(c)}">${c==='all'?'All events':esc(c)}</button>`
+  ).join('')}</div>`;
+
+  const list = state.events.filter(e=> evFilter==='all' || e.category===evFilter);
+
+  const addBtn = isAdmin
+    ? `<button class="btn gold" id="addEventBtn" style="margin-bottom:16px">+ Add event</button>` : '';
+
+  if(!list.length){
+    return filters + addBtn + `<div class="empty"><div class="big">No events yet</div>
+      ${isAdmin?'Tap “Add event” to create your first match, league or race.':'Events will appear here once the admin adds them.'}</div>`;
+  }
+
+  const cards = list.map(ev=>{
+    const rank = eventRanking(ev);
+    const winner = (ev.status==='final' && rank) ? rank.find(r=>r.pos===1) : null;
+    const winTxt = winner ? `<span class="ev-winner">Winner <b>${esc(tName(winner.teamId))}</b></span>` : '';
+    return `
+    <div class="card ev ${openEventId===ev.id?'open':''}" data-ev="${ev.id}">
+      <div class="ev-head" data-toggle="${ev.id}">
+        <div class="ev-meta">
+          <div class="ev-name">${esc(ev.name)}</div>
+          <div class="ev-tags">
+            ${statusTag(ev.status)}
+            ${tagFor(ev)}
+            ${ev.category?`<span class="tag cat">${esc(ev.category)}</span>`:''}
+            ${ev.sample?`<span class="tag cat">Sample</span>`:''}
+          </div>
+        </div>
+        ${winTxt}
+        <span class="chev">▸</span>
+      </div>
+      <div class="ev-body">${renderEventDetail(ev)}</div>
+      ${isAdmin?`<div class="ev-actions">
+        <button class="btn sm gold" data-edit="${ev.id}">Edit scores & status</button>
+        <button class="btn sm danger" data-del="${ev.id}">Delete</button>
+      </div>`:''}
+    </div>`;
+  }).join('');
+
+  return filters + addBtn + cards;
+}
+
+function fmtLabel(f){return {league:'League',knockout:'Knockout',track:'Track / Race',place:'Placement'}[f]||'Event';}
+function tagFor(ev){
+  if(ev.format==='place'){
+    const p=ev.points||{};
+    const txt = `${p.p1||0} · ${p.p2||0}${p.p3?` · ${p.p3}`:''} pts`;
+    return `<span class="tag fmt">${txt}</span>`;
+  }
+  return `<span class="tag fmt">${fmtLabel(ev.format)}</span>`;
+}
+
+function renderEventDetail(ev){
+  if(ev.format==='league') return renderLeague(ev);
+  if(ev.format==='knockout') return renderKnockout(ev);
+  if(ev.format==='place') return renderPlace(ev);
+  if(ev.format==='track') return renderTrack(ev);
+  return '';
+}
+
+function renderPlace(ev){
+  const p=ev.points||{};
+  const slots=[['first',1,p.p1||0],['second',2,p.p2||0],['third',3,p.p3||0]];
+  const any = ev.place && (ev.place.first||ev.place.second||ev.place.third);
+  const ptsLine = `1st <b>${p.p1||0}</b> · 2nd <b>${p.p2||0}</b>${p.p3?` · 3rd <b>${p.p3}</b>`:''} pts`;
+  if(!any){
+    return `<div class="divider"></div>
+      <div class="mini">No result entered yet. Points on offer: ${ptsLine}.</div>`;
+  }
+  const rows = slots.filter(([k])=>ev.place[k]).map(([k,pos,pts])=>{
+    const id=ev.place[k], det=ev.detail&&ev.detail[k];
+    return `<div class="rrow">
+      <div class="rpos p${pos}">${pos}</div>
+      <div><div style="font-weight:800"><span class="dot" style="background:${tColor(id)}"></span>${esc(tName(id))}</div>
+        ${det?`<div class="rdetail">${esc(det)}</div>`:''}</div>
+      <div class="rval">+${pts}</div>
+    </div>`;
+  }).join('');
+  return `<div class="divider"></div><div class="rlist">${rows}</div>`;
+}
+
+function teamPill(id, right){
+  return `<div class="mteam ${right?'r':''}">
+    ${right?'':`<span class="dot" style="background:${tColor(id)}"></span>`}
+    <span class="nm">${esc(tName(id))}</span>
+    ${right?`<span class="dot" style="background:${tColor(id)}"></span>`:''}
+  </div>`;
+}
+
+function renderLeague(ev){
+  const st=leagueStandings(ev);
+  const standings = `
+    <table class="table" style="margin-bottom:6px">
+      <thead><tr><th></th><th style="text-align:left">Team</th>
+        <th>P</th><th>W</th><th>D</th><th>L</th><th class="hide-sm">GD</th><th>Pts</th></tr></thead>
+      <tbody>${st.map((r,i)=>`
+        <tr class="${i===0?'leader':''}">
+          <td class="t-rank">${i+1}</td>
+          <td class="t-team"><span class="dot" style="background:${tColor(r.id)}"></span>${esc(tName(r.id))}</td>
+          <td class="tabnum">${r.P}</td><td class="tabnum">${r.W}</td><td class="tabnum">${r.D}</td>
+          <td class="tabnum">${r.L}</td><td class="tabnum hide-sm">${r.GD>0?'+':''}${r.GD}</td>
+          <td><span class="pts">${r.Pts}</span></td>
+        </tr>`).join('')}</tbody>
+    </table>`;
+  const matches = (ev.matches||[]).map(m=>{
+    const aw=m.played&&+m.as>+m.bs, bw=m.played&&+m.bs>+m.as;
+    return `<div class="mrow">
+      ${teamPill(m.a,false)}
+      <div class="mscore ${aw?'mwin':''}">${m.played?m.as:'–'}</div>
+      <div class="mvs">vs</div>
+      <div class="mscore ${bw?'mwin':''}">${m.played?m.bs:'–'}</div>
+      ${teamPill(m.b,true)}
+    </div>${m.note?`<div class="mnote">${esc(m.note)}</div>`:''}`;
+  }).join('');
+  return `<div class="divider"></div><div style="font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Table</div>
+    ${standings}
+    <div style="font-size:11px;color:var(--muted);font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin:16px 0 4px">Fixtures</div>
+    ${matches||'<div class="mini">No fixtures yet.</div>'}`;
+}
+
+function bmatch(m){
+  if(!m||m.a==null||m.b==null) return `<div class="bmatch"><div class="mini" style="margin:8px 0">Awaiting teams</div></div>`;
+  const aw=m.played&&+m.as>=+m.bs, bw=m.played&&+m.bs>+m.as;
+  return `<div class="bmatch">
+    <div class="mrow" style="padding:7px 0;border:none">
+      ${teamPill(m.a,false)}<div class="mscore ${m.played&&aw?'mwin':''}">${m.played?m.as:'–'}</div></div>
+    <div class="mrow" style="padding:7px 0;border:none">
+      ${teamPill(m.b,false)}<div class="mscore ${m.played&&bw?'mwin':''}">${m.played?m.bs:'–'}</div></div>
+  </div>`;
+}
+function renderKnockout(ev){
+  return `<div class="divider"></div>
+    <div class="bracket">
+      <div class="bcol"><h4>Semi-finals</h4>${(ev.semi||[]).map(bmatch).join('')}</div>
+      <div class="bcol"><h4>Final</h4>${bmatch(ev.final)}
+        ${ev.thirdPlace?`<h4 style="margin-top:8px">3rd place</h4>${bmatch(ev.third)}`:''}</div>
+    </div>`;
+}
+
+function renderTrack(ev){
+  const rs=(ev.results||[]).slice().sort((a,b)=>(a.pos||9)-(b.pos||9));
+  if(!rs.length) return `<div class="divider"></div><div class="mini">No results entered yet.</div>`;
+  return `<div class="divider"></div><div class="rlist">${rs.map(r=>`
+    <div class="rrow">
+      <div class="rpos p${r.pos}">${r.pos}</div>
+      <div><div style="font-weight:800"><span class="dot" style="background:${tColor(r.teamId)}"></span>${esc(tName(r.teamId))}</div>
+        ${r.detail?`<div class="rdetail">${esc(r.detail)}</div>`:''}</div>
+      <div class="rval">${esc(r.value||'')}</div>
+    </div>`).join('')}</div>`;
+}
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+function openModal(title, bodyHTML, footHTML){
+  document.getElementById('modalTitle').textContent=title;
+  document.getElementById('modalBody').innerHTML=bodyHTML;
+  document.getElementById('modalFoot').innerHTML=footHTML||'';
+  document.getElementById('scrim').classList.add('show');
+  document.getElementById('modal').classList.add('show');
+  modalOpen=true;
+}
+function closeModal(){
+  document.getElementById('scrim').classList.remove('show');
+  document.getElementById('modal').classList.remove('show');
+  modalOpen=false;
+}
+function toast(msg){
+  const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show');
+  clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+/* ---------- admin gate ---------- */
+function handleAdminButton(){
+  if(isAdmin){ openAdminPanel(); return; }
+  const cfg=state.config;
+  if(!cfg.adminPin){
+    openModal('Set admin PIN',
+      `<p class="mini">Create a PIN. Whoever has it can edit scores; everyone else can only view. Share the link freely — keep the PIN with organisers.</p>
+       <label class="fld"><span class="lab">New PIN</span><input id="pin1" type="password" inputmode="numeric" placeholder="e.g. 2468"></label>
+       <label class="fld"><span class="lab">Confirm PIN</span><input id="pin2" type="password" inputmode="numeric"></label>`,
+      `<button class="btn ghost" data-close>Cancel</button><button class="btn gold" id="pinSave">Save PIN & unlock</button>`);
+    document.getElementById('pinSave').onclick=async()=>{
+      const a=document.getElementById('pin1').value.trim(), b=document.getElementById('pin2').value.trim();
+      if(!a){toast('Enter a PIN');return;}
+      if(a!==b){toast('PINs don’t match');return;}
+      state.config.adminPin=a; isAdmin=true; await saveState(); closeModal(); render(); toast('Admin unlocked'); openAdminPanel();
+    };
+  } else {
+    openModal('Enter admin PIN',
+      `<label class="fld"><span class="lab">PIN</span><input id="pinIn" type="password" inputmode="numeric" autofocus></label>
+       <p class="mini">Forgot it? An organiser can reset everything from the Manage panel.</p>`,
+      `<button class="btn ghost" data-close>Cancel</button><button class="btn gold" id="pinGo">Unlock</button>`);
+    const go=()=>{
+      if(document.getElementById('pinIn').value.trim()===state.config.adminPin){
+        isAdmin=true; closeModal(); render(); toast('Admin unlocked'); openAdminPanel();
+      } else toast('Wrong PIN');
+    };
+    document.getElementById('pinGo').onclick=go;
+    document.getElementById('pinIn').addEventListener('keydown',e=>{if(e.key==='Enter')go();});
+  }
+}
+function exitAdmin(){ isAdmin=false; render(); toast('Switched to view mode'); }
+
+/* ---------- admin panel ---------- */
+function openAdminPanel(){
+  const c=state.config;
+  openModal('Admin controls',`
+    <div class="seg">
+      <button class="on" data-apanel="teams">Teams</button>
+      <button data-apanel="scoring">Scoring</button>
+      <button data-apanel="event">Event details</button>
+    </div>
+    <div id="apanelBody">${panelTeams()}</div>
+  `,`<button class="btn danger" id="resetAll">Reset everything</button>
+     <button class="btn gold" data-close>Done</button>`);
+  document.getElementById('resetAll').onclick=confirmReset;
+}
+function panelTeams(){
+  return `<p class="mini">Rename teams, set short codes and colours, add or remove teams. These show across every event.</p>
+    <div id="teamList">${state.teams.map(t=>`
+      <div class="teamedit" data-tid="${t.id}">
+        <input type="color" value="${t.color}" data-tf="color">
+        <input class="nmf" type="text" value="${esc(t.name)}" data-tf="name" placeholder="Team name">
+        <input class="shf" type="text" value="${esc(t.short)}" maxlength="4" data-tf="short" placeholder="ABC">
+        <button class="x" data-remteam="${t.id}" title="Remove team" ${state.teams.length<=2?'disabled style="opacity:.3"':''}>✕</button>
+      </div>`).join('')}</div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="btn sm" id="addTeam">+ Add team</button>
+      <button class="btn sm gold" id="saveTeams">Save teams</button>
+    </div>`;
+}
+function panelScoring(){
+  const c=state.config;
+  return `<p class="mini">Each event’s 1st / 2nd / 3rd points are set on the event itself (open an event → Edit). These settings only affect events you run as a <b>League</b> table.</p>
+    <div class="lab" style="margin-bottom:6px">League match points</div>
+    <div class="row3" style="margin-bottom:6px">
+      <label class="fld"><span class="lab">Win</span><input type="number" id="pWin" value="${c.win}"></label>
+      <label class="fld"><span class="lab">Draw</span><input type="number" id="pDraw" value="${c.draw}"></label>
+      <label class="fld"><span class="lab">Loss</span><input type="number" id="pLoss" value="${c.loss}"></label>
+    </div>
+    <button class="btn sm" id="saveScoring">Save scoring</button>`;
+}
+function panelEvent(){
+  const c=state.config;
+  return `<p class="mini">The title and subtitle shown at the top of the board.</p>
+    <label class="fld"><span class="lab">Event name</span><input type="text" id="cName" value="${esc(c.eventName)}"></label>
+    <label class="fld"><span class="lab">Subtitle</span><input type="text" id="cSub" value="${esc(c.subtitle)}"></label>
+    <label class="fld"><span class="lab">Admin PIN (change)</span><input type="password" id="cPin" placeholder="leave blank to keep current"></label>
+    <button class="btn sm" id="saveEventCfg">Save details</button>
+    <div class="divider"></div>
+    <button class="btn sm danger" id="clearEvents">Delete all events</button>`;
+}
+function wireAdminPanel(which){
+  const body=document.getElementById('apanelBody');
+  if(which==='teams'){
+    body.innerHTML=panelTeams();
+    const persistEdits=()=>{
+      document.querySelectorAll('#teamList .teamedit').forEach(row=>{
+        const t=team(row.dataset.tid); if(!t) return;
+        t.color=row.querySelector('[data-tf=color]').value;
+        t.name=row.querySelector('[data-tf=name]').value.trim()||t.name;
+        t.short=row.querySelector('[data-tf=short]').value.trim().toUpperCase();
+      });
+    };
+    document.getElementById('saveTeams').onclick=async()=>{
+      persistEdits(); await saveState(); render(); toast('Teams saved');
+    };
+    document.getElementById('addTeam').onclick=async()=>{
+      persistEdits();
+      const palette=['#FF4D5E','#3B9DFF','#2FD27A','#A66BFF','#FFC93C','#FF8A4C','#4CE0D2','#E879F9'];
+      const n=state.teams.length;
+      state.teams.push({id:uid(), name:'Team '+String.fromCharCode(65+n), short:String.fromCharCode(65+n), color:palette[n%palette.length]});
+      // include the new team in existing league fixtures
+      state.events.forEach(ev=>{ if(ev.format==='league'){ ev.teamIds=state.teams.map(t=>t.id); ev.matches=roundRobin(ev.teamIds); }});
+      await saveState(); wireAdminPanel('teams'); render(); toast('Team added');
+    };
+    body.querySelectorAll('[data-remteam]').forEach(btn=>{
+      btn.onclick=async()=>{
+        if(state.teams.length<=2) return;
+        const id=btn.dataset.remteam;
+        if(!confirm(`Remove ${tName(id)}? Any result that used this team will be cleared.`)) return;
+        persistEdits();
+        state.teams=state.teams.filter(t=>t.id!==id);
+        // scrub references
+        state.events.forEach(ev=>{
+          if(ev.format==='league'){ ev.teamIds=(ev.teamIds||[]).filter(x=>x!==id); ev.matches=roundRobin(ev.teamIds); }
+          if(ev.format==='place' && ev.place){ ['first','second','third'].forEach(k=>{ if(ev.place[k]===id) ev.place[k]=null; }); }
+          if(ev.format==='knockout'){ [...(ev.semi||[]),ev.final,ev.third].forEach(m=>{ if(!m) return; if(m.a===id)m.a=null; if(m.b===id)m.b=null; }); }
+          if(ev.format==='track' && ev.results){ ev.results=ev.results.filter(r=>r.teamId!==id); }
+        });
+        await saveState(); wireAdminPanel('teams'); render(); toast('Team removed');
+      };
+    });
+  } else if(which==='scoring'){
+    body.innerHTML=panelScoring();
+    document.getElementById('saveScoring').onclick=async()=>{
+      const c=state.config;
+      c.win=+document.getElementById('pWin').value||0;
+      c.draw=+document.getElementById('pDraw').value||0;
+      c.loss=+document.getElementById('pLoss').value||0;
+      await saveState(); render(); toast('Scoring saved');
+    };
+  } else {
+    body.innerHTML=panelEvent();
+    document.getElementById('saveEventCfg').onclick=async()=>{
+      state.config.eventName=document.getElementById('cName').value.trim()||state.config.eventName;
+      state.config.subtitle=document.getElementById('cSub').value.trim();
+      const np=document.getElementById('cPin').value.trim();
+      if(np) state.config.adminPin=np;
+      await saveState(); render(); toast('Details saved');
+    };
+    document.getElementById('clearEvents').onclick=async()=>{
+      if(!confirm('Delete ALL events? Teams and settings are kept.')) return;
+      state.events=[]; await saveState(); render(); toast('All events deleted');
+    };
+  }
+}
+
+/* ---------- add event ---------- */
+function openAddEvent(){
+  let fmt='place';
+  const body=`
+    <label class="fld"><span class="lab">Event name</span><input type="text" id="eName" placeholder="e.g. Table Tennis Men"></label>
+    <label class="fld"><span class="lab">Category</span><input type="text" id="eCat" placeholder="e.g. Indoor, Athletics" value="Indoor"></label>
+    <div class="lab" style="margin-bottom:6px">Format</div>
+    <div class="seg" id="fmtSeg">
+      <button class="${fmt==='place'?'on':''}" data-fmt="place">Placement</button>
+      <button class="${fmt==='league'?'on':''}" data-fmt="league">League</button>
+      <button class="${fmt==='knockout'?'on':''}" data-fmt="knockout">Knockout</button>
+    </div>
+    <p class="mini" id="fmtHelp">${fmtHelp(fmt)}</p>
+    <div class="lab" style="margin-bottom:6px">Points for this event</div>
+    <div class="row3">
+      <label class="fld"><span class="lab">1st</span><input type="number" id="np1" value="10"></label>
+      <label class="fld"><span class="lab">2nd</span><input type="number" id="np2" value="6"></label>
+      <label class="fld"><span class="lab">3rd</span><input type="number" id="np3" value="0"></label>
+    </div>`;
+  openModal('Add event', body,
+    `<button class="btn ghost" data-close>Cancel</button><button class="btn gold" id="createEvent">Create event</button>`);
+  const seg=document.getElementById('fmtSeg');
+  seg.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-fmt]'); if(!btn) return;
+    fmt=btn.dataset.fmt;
+    seg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.fmt===fmt));
+    document.getElementById('fmtHelp').textContent=fmtHelp(fmt);
+  });
+  document.getElementById('createEvent').onclick=async()=>{
+    const name=document.getElementById('eName').value.trim()||'Untitled event';
+    const cat=document.getElementById('eCat').value.trim();
+    const points={p1:+document.getElementById('np1').value||0,p2:+document.getElementById('np2').value||0,p3:+document.getElementById('np3').value||0};
+    const ids=state.teams.map(t=>t.id);
+    let ev;
+    if(fmt==='league'){
+      ev={id:uid(),name,category:cat,format:'league',status:'upcoming',counts:true,points,teamIds:ids,matches:roundRobin(ids)};
+    }else if(fmt==='knockout'){
+      ev={id:uid(),name,category:cat,format:'knockout',status:'upcoming',counts:true,points,thirdPlace:true,
+        semi:[{id:uid(),a:ids[0],b:ids[1],as:null,bs:null,played:false},
+              {id:uid(),a:ids[2],b:ids[3],as:null,bs:null,played:false}],
+        final:{id:uid(),a:null,b:null,as:null,bs:null,played:false},
+        third:{id:uid(),a:null,b:null,as:null,bs:null,played:false}};
+    }else{
+      ev={id:uid(),name,category:cat,format:'place',status:'upcoming',counts:true,points,
+        place:{first:null,second:null,third:null}, detail:{first:'',second:'',third:''}};
+    }
+    state.events.push(ev); await saveState(); closeModal(); openEventId=ev.id; activeTab='events'; render();
+    toast('Event created — open it to enter the result'); openEditEvent(ev.id);
+  };
+}
+function fmtHelp(f){
+  return {
+    place:'Placement: just record who finished 1st / 2nd / 3rd. Best for races, indoor games and most events — fastest to enter.',
+    league:'Round-robin: every team plays every other once. You enter each match score; the table and final ranking award the points.',
+    knockout:'Two semi-finals feed a final (plus optional 3rd-place match). The bracket result awards the points.'
+  }[f];
+}
+
+/* ---------- edit event (scores + status) ---------- */
+function openEditEvent(id){
+  const ev=state.events.find(e=>e.id===id); if(!ev) return;
+  openModal('Edit · '+ev.name, editBody(ev),
+    `<button class="btn ghost" data-close>Close</button><button class="btn gold" id="saveEvent">Save event</button>`);
+  if(ev.format==='knockout') wireKnockoutSelectors(ev);
+  document.getElementById('saveEvent').onclick=async()=>{ collectEdit(ev); await saveState(); closeModal(); render(); toast('Event saved'); };
+}
+function statusSelect(ev){
+  return `<label class="fld"><span class="lab">Status</span>
+    <select id="eStatus">
+      <option value="upcoming" ${ev.status==='upcoming'?'selected':''}>Upcoming</option>
+      <option value="live" ${ev.status==='live'?'selected':''}>Live</option>
+      <option value="final" ${ev.status==='final'?'selected':''}>Final (counts to standings)</option>
+    </select></label>
+    <label class="fld" style="display:flex;align-items:center;gap:9px;flex-direction:row">
+      <input type="checkbox" id="eCounts" style="width:auto" ${ev.counts!==false?'checked':''}>
+      <span class="lab" style="margin:0">Count this event toward overall standings</span>
+    </label>`;
+}
+function pointsBlock(ev){
+  const p=ev.points||{p1:0,p2:0,p3:0};
+  return `<div class="lab" style="margin-bottom:6px">Points for this event</div>
+    <div class="row3" style="margin-bottom:2px">
+      <label class="fld"><span class="lab">1st place</span><input type="number" id="pp1" value="${p.p1||0}"></label>
+      <label class="fld"><span class="lab">2nd place</span><input type="number" id="pp2" value="${p.p2||0}"></label>
+      <label class="fld"><span class="lab">3rd place</span><input type="number" id="pp3" value="${p.p3||0}"></label>
+    </div>`;
+}
+function editBody(ev){
+  let inner='';
+  if(ev.format==='league'){
+    inner = `<div class="lab" style="margin-bottom:8px">Match scores</div>` +
+      (ev.matches||[]).map((m,i)=>`
+        <div class="editmatch" data-mi="${i}">
+          <span class="nm">${esc(tName(m.a))}</span>
+          <input type="number" data-f="as" value="${m.as==null?'':m.as}" placeholder="–">
+          <span class="vs">:</span>
+          <input type="number" data-f="bs" value="${m.bs==null?'':m.bs}" placeholder="–">
+          <span class="nm" style="text-align:right">${esc(tName(m.b))}</span>
+        </div>`).join('') +
+      `<p class="mini">Leave a match blank if it hasn’t been played. Filled matches update the table instantly. Final table positions award the points above.</p>`;
+  } else if(ev.format==='knockout'){
+    const opts=sel=>state.teams.map(t=>`<option value="${t.id}" ${sel===t.id?'selected':''}>${esc(t.name)}</option>`).join('');
+    const ko=(m,labelA,labelB,idp)=>`
+      <div class="lab" style="margin:10px 0 6px">${idp}</div>
+      <div class="editmatch">
+        <select data-ko="${idp}" data-side="a" class="nm">${labelA?`<option value="">${labelA}</option>`:''}${opts(m.a)}</select>
+        <input type="number" data-ko="${idp}" data-side="as" value="${m.as==null?'':m.as}" placeholder="–">
+        <span class="vs">:</span>
+        <input type="number" data-ko="${idp}" data-side="bs" value="${m.bs==null?'':m.bs}" placeholder="–">
+        <select data-ko="${idp}" data-side="b" class="nm">${labelB?`<option value="">${labelB}</option>`:''}${opts(m.b)}</select>
+      </div>`;
+    inner = ko(ev.semi[0],'','','Semi-final 1') + ko(ev.semi[1],'','','Semi-final 2') +
+      `<label class="fld" style="display:flex;align-items:center;gap:9px;flex-direction:row;margin-top:12px">
+        <input type="checkbox" id="eThird" style="width:auto" ${ev.thirdPlace?'checked':''}>
+        <span class="lab" style="margin:0">Include 3rd-place match</span></label>` +
+      ko(ev.final,'TBD','TBD','Final') +
+      `<div id="thirdWrap" style="${ev.thirdPlace?'':'display:none'}">${ko(ev.third,'TBD','TBD','3rd place')}</div>`+
+      `<p class="mini">Pick the teams, then enter scores. Winners and final ranking award the points above.</p>`;
+  } else if(ev.format==='place'){
+    const opts=cur=>`<option value="">— none —</option>`+state.teams.map(t=>`<option value="${t.id}" ${cur===t.id?'selected':''}>${esc(t.name)}</option>`).join('');
+    const slot=(k,pos)=>`
+      <div class="editmatch">
+        <span class="rpos p${pos}" style="width:22px">${pos}</span>
+        <select data-pl="${k}" style="flex:1">${opts(ev.place?ev.place[k]:null)}</select>
+        <input data-pl="${k}Det" value="${esc((ev.detail&&ev.detail[k])||'')}" placeholder="name / note" style="flex:1">
+      </div>`;
+    inner = `<div class="lab" style="margin-bottom:8px">Result — who finished where</div>` +
+      slot('first',1) + slot('second',2) + slot('third',3) +
+      `<p class="mini">Pick the team for each place; leave a slot on “none” if it doesn’t apply (e.g. no 3rd prize). The note field is optional — player names, a time, etc.</p>`;
+  } else {
+    inner = `<div class="lab" style="margin-bottom:8px">Finishing positions</div>` +
+      (ev.results||[]).map((r,i)=>`
+        <div class="teamedit" data-ri="${i}">
+          <select data-f="teamId" style="flex:1">${state.teams.map(t=>`<option value="${t.id}" ${r.teamId===t.id?'selected':''}>${esc(t.name)}</option>`).join('')}</select>
+          <select data-f="pos" style="width:74px">${[1,2,3,4].map(p=>`<option value="${p}" ${+r.pos===p?'selected':''}>${p}</option>`).join('')}</select>
+          <input data-f="value" style="width:90px" value="${esc(r.value||'')}" placeholder="time/score">
+        </div>
+        <input data-ri="${i}" data-f="detail" value="${esc(r.detail||'')}" placeholder="names / notes (optional)" style="margin:4px 0 12px">
+      `).join('') +
+      `<p class="mini">Set who came 1st–4th. The position decides medals and points.</p>`;
+  }
+  return statusSelect(ev) + `<div class="divider"></div>` + pointsBlock(ev) + `<div class="divider"></div>` + inner;
+}
+function wireKnockoutSelectors(ev){
+  const cb=document.getElementById('eThird');
+  if(cb) cb.addEventListener('change',()=>{ document.getElementById('thirdWrap').style.display = cb.checked?'':'none'; });
+}
+function collectEdit(ev){
+  ev.status=document.getElementById('eStatus').value;
+  ev.counts=document.getElementById('eCounts').checked;
+  ev.points={
+    p1:+document.getElementById('pp1').value||0,
+    p2:+document.getElementById('pp2').value||0,
+    p3:+document.getElementById('pp3').value||0
+  };
+  if(ev.format==='league'){
+    document.querySelectorAll('.editmatch[data-mi]').forEach(row=>{
+      const m=ev.matches[+row.dataset.mi];
+      const a=row.querySelector('[data-f=as]').value, b=row.querySelector('[data-f=bs]').value;
+      m.as = a===''?null:+a; m.bs = b===''?null:+b; m.played = (m.as!=null && m.bs!=null);
+    });
+  } else if(ev.format==='knockout'){
+    ev.thirdPlace=document.getElementById('eThird').checked;
+    const grab=(idp)=>{
+      const get=(side)=>document.querySelector(`[data-ko="${idp}"][data-side="${side}"]`);
+      return {a:get('a').value||null, b:get('b').value||null,
+              as:get('as').value===''?null:+get('as').value,
+              bs:get('bs').value===''?null:+get('bs').value};
+    };
+    const apply=(m,idp)=>{const g=grab(idp); m.a=g.a;m.b=g.b;m.as=g.as;m.bs=g.bs;m.played=(g.as!=null&&g.bs!=null&&g.a&&g.b);};
+    apply(ev.semi[0],'Semi-final 1'); apply(ev.semi[1],'Semi-final 2');
+    apply(ev.final,'Final'); apply(ev.third,'3rd place');
+    if((!ev.final.a||!ev.final.b)){
+      const w=ev.semi.map(s=> (s.played? (+s.as>=+s.bs?s.a:s.b):null));
+      if(w[0]&&!ev.final.a) ev.final.a=w[0];
+      if(w[1]&&!ev.final.b) ev.final.b=w[1];
+    }
+  } else if(ev.format==='place'){
+    const v=s=>{const el=document.querySelector(`[data-pl="${s}"]`); return el?el.value:'';};
+    ev.place={ first:v('first')||null, second:v('second')||null, third:v('third')||null };
+    ev.detail={ first:(v('firstDet')||'').trim(), second:(v('secondDet')||'').trim(), third:(v('thirdDet')||'').trim() };
+  } else {
+    document.querySelectorAll('.teamedit[data-ri]').forEach(row=>{
+      const r=ev.results[+row.dataset.ri];
+      r.teamId=row.querySelector('[data-f=teamId]').value;
+      r.pos=+row.querySelector('[data-f=pos]').value;
+      r.value=row.querySelector('[data-f=value]').value.trim();
+    });
+    document.querySelectorAll('input[data-ri][data-f=detail]').forEach(inp=>{
+      ev.results[+inp.dataset.ri].detail=inp.value.trim();
+    });
+  }
+  delete ev.sample;
+}
+
+/* ---------- reset ---------- */
+function confirmReset(){
+  openModal('Reset everything',
+    `<p class="mini">This wipes all events, teams, scores and settings back to defaults for <b>everyone</b>. This can’t be undone.</p>`,
+    `<button class="btn ghost" data-close>Cancel</button><button class="btn danger" id="doReset">Yes, reset all</button>`);
+  document.getElementById('doReset').onclick=async()=>{
+    state=defaultState(); isAdmin=false; openEventId=null; await saveState(); closeModal(); render(); toast('Everything reset');
+  };
+}
+
+/* ============================================================
+   EVENTS / WIRING
+   ============================================================ */
+document.addEventListener('click', e=>{
+  const close=e.target.closest('[data-close]'); if(close){closeModal();return;}
+  const tab=e.target.closest('.tab'); if(tab){activeTab=tab.dataset.tab; render(); return;}
+  const filter=e.target.closest('[data-filter]'); if(filter){evFilter=filter.dataset.filter; render(); return;}
+  const toggle=e.target.closest('[data-toggle]'); if(toggle){ const id=toggle.dataset.toggle; openEventId = openEventId===id?null:id; render(); return; }
+  const apanel=e.target.closest('[data-apanel]'); if(apanel){
+    document.querySelectorAll('[data-apanel]').forEach(b=>b.classList.toggle('on',b===apanel));
+    wireAdminPanel(apanel.dataset.apanel); return;
+  }
+  if(e.target.closest('#addEventBtn')){ openAddEvent(); return; }
+  const edit=e.target.closest('[data-edit]'); if(edit){ openEditEvent(edit.dataset.edit); return; }
+  const del=e.target.closest('[data-del]'); if(del){
+    const ev=state.events.find(x=>x.id===del.dataset.del);
+    if(ev && confirm(`Delete “${ev.name}”?`)){ state.events=state.events.filter(x=>x.id!==ev.id); saveState(); render(); toast('Event deleted'); }
+    return;
+  }
+});
+document.getElementById('adminBtn').onclick=handleAdminButton;
+document.getElementById('exitBtn').onclick=exitAdmin;
+document.getElementById('modalClose').onclick=closeModal;
+document.getElementById('scrim').onclick=closeModal;
+document.getElementById('refreshBtn').onclick=async()=>{ await poll(); toast('Up to date'); };
+
+/* ============================================================
+   INIT
+   ============================================================ */
+(async function init(){
+  const existing = await loadState();
+  if(existing){ state=existing; }
+  else { state=defaultState(); await saveState(); }
+  render();
+  setInterval(poll, 12000);
+})();
+</script>
